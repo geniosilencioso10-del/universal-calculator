@@ -3,202 +3,235 @@
 <html lang="pt">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#101827">
-  <meta name="description" content="Universal Calculator - cálculos científicos, moedas e resolução de exercícios.">
-  <title>Universal Calculator AI</title>
-  <link rel="stylesheet" href="style.css">
-  <link rel="manifest" href="manifest.webmanifest">
-  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#081321">
+  <meta name="description" content="Universal Calculator: matemática, física, química e conversão de moedas.">
+  <title>Universal Calculator</title>
 
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icon.svg">
+  <link rel="stylesheet" href="./style.css">
+
+  <!-- Bibliotecas matemáticas -->
   <script defer src="https://cdn.jsdelivr.net/npm/mathjs@14.0.1/lib/browser/math.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/nerdamer@1.1.13/nerdamer.core.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/nerdamer@1.1.13/Algebra.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/nerdamer@1.1.13/Calculus.js"></script>
+
+  <!-- Reconhecimento de imagens -->
   <script defer src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
-  <script defer src="app.js"></script>
+
+  <script defer src="./engines.js"></script>
+  <script defer src="./app.js"></script>
 </head>
+
 <body>
 
-<header class="header">
-  <a href="#" class="logo"><span>∑</span> UNIVERSAL CALCULATOR</a>
-  <button id="themeButton" class="theme-button">☼</button>
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-icon">∑</div>
+    <div>
+      <h1>UNIVERSAL CALCULATOR</h1>
+      <p>Calculadora científica universal</p>
+    </div>
+  </div>
+  <span class="online" id="connectionStatus">A verificar...</span>
 </header>
 
-<main class="container">
+<nav class="navigation">
+  <button class="nav-btn active" data-page="home">Início</button>
+  <button class="nav-btn" data-page="math">Matemática</button>
+  <button class="nav-btn" data-page="physics">Física</button>
+  <button class="nav-btn" data-page="chemistry">Química</button>
+  <button class="nav-btn" data-page="currency">Moedas</button>
+  <button class="nav-btn" data-page="image">Imagens</button>
+</nav>
 
-  <section class="hero">
-    <div class="eyebrow">A TUA CENTRAL DE CÁLCULOS</div>
-    <h1>Calcula tudo.<br><span>Compreende tudo.</span></h1>
-    <p>Matemática, física, química, moedas e exercícios resolvidos passo a passo.</p>
-    <div class="online"><span></span> Sistema de cálculo disponível</div>
+<main>
+
+  <!-- INÍCIO -->
+  <section class="page active" id="home">
+    <div class="hero">
+      <span class="eyebrow">TECNOLOGIA CIENTÍFICA</span>
+      <h2>Calcula praticamente tudo.</h2>
+      <p>Matemática, Física, Química e moedas numa única plataforma.</p>
+      <button class="primary" data-goto="math">Começar a calcular</button>
+    </div>
+
+    <div class="dashboard">
+      <button class="module-card" data-goto="math">
+        <span>∑</span>
+        <h3>Matemática</h3>
+        <p>Equações e cálculos avançados.</p>
+      </button>
+
+      <button class="module-card" data-goto="physics">
+        <span>⚛</span>
+        <h3>Física</h3>
+        <p>Fórmulas e problemas físicos.</p>
+      </button>
+
+      <button class="module-card" data-goto="chemistry">
+        <span>🧪</span>
+        <h3>Química</h3>
+        <p>Reações e cálculos químicos.</p>
+      </button>
+
+      <button class="module-card" data-goto="currency">
+        <span>💱</span>
+        <h3>Conversor de moedas</h3>
+        <p>Conversão internacional.</p>
+      </button>
+
+      <button class="module-card" data-goto="image">
+        <span>📷</span>
+        <h3>Resolver por imagem</h3>
+        <p>Fotografa um exercício.</p>
+      </button>
+
+      <button class="module-card" data-goto="math">
+        <span>🚀</span>
+        <h3>Super Calculator</h3>
+        <p>Solucionador científico.</p>
+      </button>
+    </div>
   </section>
 
-  <nav class="navigation">
-    <button class="nav-button active" data-page="calculator">⌗ Calculadora</button>
-    <button class="nav-button" data-page="currency">⇄ Moedas</button>
-    <button class="nav-button" data-page="science">⚛ Ciências</button>
-    <button class="nav-button" data-page="image">▧ Imagens</button>
-  </nav>
-
-  <!-- CALCULADORA -->
-  <section id="calculator" class="page active">
-    <div class="heading">
-      <div><small>MATEMÁTICA</small><h2>Calculadora científica</h2></div>
-      <span class="tag">MATH ENGINE</span>
+  <!-- MATEMÁTICA -->
+  <section class="page" id="math">
+    <div class="section-heading">
+      <h2>Super Matemática</h2>
+      <p>Calculadora e solucionador matemático.</p>
     </div>
 
-    <label for="expression">Introduz a tua expressão</label>
-    <input id="expression" class="field" placeholder="Ex.: (25 + 5) * 3 / 2">
+    <div class="panel">
+      <label for="mathExpression">Expressão ou exercício</label>
+      <textarea id="mathExpression" placeholder="Exemplo: 2*x + 5 = 15"></textarea>
 
-    <div class="key-grid">
-      <button data-key="7">7</button>
-      <button data-key="8">8</button>
-      <button data-key="9">9</button>
-      <button data-key="/">÷</button>
-      <button data-key="4">4</button>
-      <button data-key="5">5</button>
-      <button data-key="6">6</button>
-      <button data-key="*">×</button>
-      <button data-key="1">1</button>
-      <button data-key="2">2</button>
-      <button data-key="3">3</button>
-      <button data-key="-">−</button>
-      <button data-key="0">0</button>
-      <button data-key=".">.</button>
-      <button data-key="(">(</button>
-      <button data-key=")">)</button>
-      <button data-key="^">xʸ</button>
-      <button data-key="sqrt(">√</button>
-      <button data-key="pi">π</button>
-      <button data-key="+">+</button>
-    </div>
-
-    <div class="actions">
-      <button id="clearButton" class="secondary">Limpar</button>
-      <button id="deleteButton" class="secondary">Apagar</button>
-      <button id="calculateButton" class="primary">CALCULAR</button>
-    </div>
-
-    <div id="mathResult" class="result hidden"></div>
-
-    <h3 class="subheading">Outras operações</h3>
-    <div class="mini-grid">
-      <button data-function="sin(">Seno</button>
-      <button data-function="cos(">Cosseno</button>
-      <button data-function="tan(">Tangente</button>
-      <button data-function="log(">Logaritmo</button>
-      <button data-function="sqrt(">Raiz quadrada</button>
-      <button data-function="abs(">Valor absoluto</button>
-    </div>
-
-    <div class="solver">
-      <h3>Resolver equação do 1.º grau</h3>
-      <p class="muted">Formato: ax + b = c</p>
-      <div class="three-inputs">
-        <input id="linearA" class="field" type="number" value="2" placeholder="a">
-        <input id="linearB" class="field" type="number" value="5" placeholder="b">
-        <input id="linearC" class="field" type="number" value="15" placeholder="c">
+      <div class="button-row">
+        <button class="primary" id="mathSolve">Resolver</button>
+        <button class="secondary" id="mathClear">Limpar</button>
       </div>
-      <button id="linearButton" class="primary">Resolver equação</button>
-      <div id="linearResult" class="result hidden"></div>
+
+      <div class="panel-subtitle">Operações avançadas</div>
+
+      <div class="button-row">
+        <button class="secondary" data-math-action="derivative">Derivada</button>
+        <button class="secondary" data-math-action="integral">Integral</button>
+        <button class="secondary" data-math-action="limit">Limite</button>
+      </div>
+
+      <div id="mathResult" class="result hidden"></div>
+    </div>
+  </section>
+
+  <!-- FÍSICA -->
+  <section class="page" id="physics">
+    <div class="section-heading">
+      <h2>Super Física</h2>
+      <p>Calcula grandezas e fórmulas físicas.</p>
     </div>
 
-    <div class="solver">
-      <h3>Equação do 2.º grau</h3>
-      <p class="muted">Formato: ax² + bx + c = 0</p>
-      <div class="three-inputs">
-        <input id="quadA" class="field" type="number" value="1" placeholder="a">
-        <input id="quadB" class="field" type="number" value="-5" placeholder="b">
-        <input id="quadC" class="field" type="number" value="6" placeholder="c">
-      </div>
-      <button id="quadButton" class="primary">Resolver equação</button>
-      <div id="quadResult" class="result hidden"></div>
+    <div class="panel">
+      <label for="physicsType">Tipo de cálculo</label>
+      <select id="physicsType">
+        <option value="force">Força — F = m × a</option>
+        <option value="speed">Velocidade — v = d / t</option>
+        <option value="weight">Peso — P = m × g</option>
+        <option value="kinetic">Energia cinética</option>
+        <option value="ohm">Lei de Ohm</option>
+      </select>
+
+      <div id="physicsFields"></div>
+
+      <button class="primary full" id="physicsSolve">Calcular</button>
+      <div id="physicsResult" class="result hidden"></div>
+    </div>
+  </section>
+
+  <!-- QUÍMICA -->
+  <section class="page" id="chemistry">
+    <div class="section-heading">
+      <h2>Super Química</h2>
+      <p>Fórmulas, massa molar e reações químicas.</p>
+    </div>
+
+    <div class="panel">
+      <label for="chemistryType">Operação química</label>
+      <select id="chemistryType">
+        <option value="molar">Calcular massa molar</option>
+        <option value="balance">Balancear reação</option>
+      </select>
+
+      <label for="chemistryInput">Fórmula ou reação</label>
+      <input id="chemistryInput" placeholder="Exemplo: H2O">
+
+      <button class="primary full" id="chemistrySolve">Resolver</button>
+      <div id="chemistryResult" class="result hidden"></div>
     </div>
   </section>
 
   <!-- MOEDAS -->
-  <section id="currency" class="page">
-    <div class="heading">
-      <div><small>CÂMBIO INTERNACIONAL</small><h2>Conversor universal</h2></div>
-      <span class="tag">WORLD CURRENCY</span>
+  <section class="page" id="currency">
+    <div class="section-heading">
+      <h2>Conversor universal de moedas</h2>
+      <p>Consulta taxas de câmbio online.</p>
     </div>
 
-    <label for="amount">Quantidade</label>
-    <input id="amount" class="field" type="number" min="0" step="any" value="1000">
+    <div class="panel">
+      <label for="currencyAmount">Quantidade</label>
+      <input type="number" id="currencyAmount" value="1000" min="0" step="any">
 
-    <div class="currency-grid">
-      <div>
-        <label for="fromCurrency">Converter de</label>
-        <select id="fromCurrency" class="field"></select>
+      <div class="currency-grid">
+        <div>
+          <label for="currencyFrom">De</label>
+          <input id="currencyFrom" value="MZN" maxlength="3">
+        </div>
+
+        <div>
+          <label for="currencyTo">Para</label>
+          <input id="currencyTo" value="USD" maxlength="3">
+        </div>
       </div>
-      <button id="swapButton" class="swap">⇄</button>
-      <div>
-        <label for="toCurrency">Converter para</label>
-        <select id="toCurrency" class="field"></select>
-      </div>
+
+      <button class="primary full" id="currencyConvert">Converter</button>
+      <div id="currencyResult" class="result hidden"></div>
+      <p class="hint">Usa códigos ISO de moedas, por exemplo MZN, USD, EUR, BRL, ZAR e GBP. As taxas são indicativas e podem não incluir comissões bancárias.</p>
     </div>
-
-    <button id="convertButton" class="primary">CONVERTER MOEDA</button>
-    <div id="currencyResult" class="result hidden"></div>
-    <p class="muted">Utilizamos taxas de referência online. Os valores podem diferir das taxas bancárias e comerciais.</p>
-  </section>
-
-  <!-- CIÊNCIAS -->
-  <section id="science" class="page">
-    <div class="heading">
-      <div><small>MOTORES CIENTÍFICOS</small><h2>Super cálculos</h2></div>
-      <span class="tag">SCIENCE ENGINE</span>
-    </div>
-
-    <label for="subject">Escolhe a disciplina</label>
-    <select id="subject" class="field">
-      <option value="math">Matemática</option>
-      <option value="physics">Física</option>
-      <option value="chemistry">Química</option>
-    </select>
-
-    <label for="operation">Tipo de cálculo</label>
-    <select id="operation" class="field"></select>
-
-    <div id="scienceFields"></div>
-
-    <button id="scienceButton" class="primary">RESOLVER PASSO A PASSO</button>
-    <div id="scienceResult" class="result hidden"></div>
   </section>
 
   <!-- IMAGENS -->
-  <section id="image" class="page">
-    <div class="heading">
-      <div><small>RECONHECIMENTO DE EXERCÍCIOS</small><h2>Resolver por imagem</h2></div>
-      <span class="tag">IMAGE ENGINE</span>
+  <section class="page" id="image">
+    <div class="section-heading">
+      <h2>Resolver por imagem</h2>
+      <p>Envia uma fotografia de um exercício.</p>
     </div>
 
-    <label class="upload" for="imageInput">
-      <span class="upload-symbol">＋</span>
-      <strong>Selecionar fotografia</strong>
-      <small>JPG, PNG ou WEBP</small>
-    </label>
+    <div class="panel">
+      <label for="exerciseImage">Selecionar imagem</label>
+      <input type="file" id="exerciseImage" accept="image/*">
 
-    <input type="file" id="imageInput" accept="image/*" hidden>
+      <img id="imagePreview" class="image-preview hidden" alt="Pré-visualização do exercício">
 
-    <img id="imagePreview" class="preview hidden" alt="Pré-visualização">
+      <button class="primary full" id="recognizeImage">Reconhecer texto</button>
 
-    <button id="ocrButton" class="primary" disabled>RECONHECER EXERCÍCIO</button>
+      <p id="imageStatus" class="hint"></p>
 
-    <p id="ocrStatus" class="muted"></p>
+      <label for="recognizedText">Texto reconhecido (podes corrigir)</label>
+      <textarea id="recognizedText" placeholder="O exercício reconhecido aparecerá aqui..."></textarea>
 
-    <label for="recognizedText">Texto reconhecido</label>
-    <textarea id="recognizedText" class="field textarea" rows="6"
-      placeholder="O texto da imagem aparecerá aqui. Podes corrigir os erros."></textarea>
+      <button class="primary full" id="solveImageText">Interpretar e resolver</button>
 
-    <button id="sendRecognized" class="secondary">ENVIAR PARA CALCULADORA</button>
-  </section>
-
-  <section class="warning">
-    <strong>Nota:</strong> verifica sempre os dados, as unidades e os resultados. O reconhecimento de imagens pode cometer erros. Os motores desta versão ainda não resolvem todos os tipos de problemas científicos.
+      <div id="imageResult" class="result hidden"></div>
+    </div>
   </section>
 
 </main>
 
-<footer>UNIVERSAL CALCULATOR AI · 2026</footer>
+<footer>
+  <p>UNIVERSAL CALCULATOR</p>
+  <small>Ferramenta científica e matemática. Confirma os resultados em problemas de elevada complexidade.</small>
+</footer>
 
 </body>
 </html>
