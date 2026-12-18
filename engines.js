@@ -1,11 +1,9 @@
-
 "use strict";
 
 window.UC = (() => {
-
-  // ===================================
-  // MASSAS ATÓMICAS
-  // ===================================
+  // =========================================
+  // UTILITÁRIOS
+  // =========================================
 
   const masses = {
     H:1.008, He:4.0026, Li:6.94, Be:9.0122,
@@ -17,56 +15,43 @@ window.UC = (() => {
     Mn:54.938, Fe:55.845, Co:58.933, Ni:58.693,
     Cu:63.546, Zn:65.38, Ga:69.723, Ge:72.630,
     As:74.922, Se:78.971, Br:79.904, Kr:83.798,
+    Rb:85.468, Sr:87.62, Zr:91.224, Mo:95.95,
     Ag:107.868, Cd:112.414, Sn:118.710,
-    I:126.904, Ba:137.327, Pt:195.084,
+    I:126.904, Ba:137.327, W:183.84, Pt:195.084,
     Au:196.967, Hg:200.592, Pb:207.2
   };
 
-  // ===================================
-  // UTILITÁRIOS
-  // ===================================
-
-  function gcd(a,b) {
-    a = Math.abs(a);
-    b = Math.abs(b);
-
-    while (b) [a,b] = [b,a%b];
-
-    return a || 1;
-  }
-
-  function validateNumber(value,name) {
-    const n = Number(value);
-
-    if (!Number.isFinite(n)) {
-      throw Error("Valor inválido: " + name);
-    }
-
-    return n;
-  }
-
-  function cleanExpression(s) {
-    s = String(s).trim();
-
+  const clean = value => {
+    const s = String(value ?? "").trim();
     if (!s || s.length > 500) {
-      throw Error("Expressão vazia ou demasiado extensa.");
+      throw Error("Introduz um exercício válido (máximo 500 caracteres).");
     }
-
     if (/[;[\]{}]/.test(s) ||
         /\b(import|require|eval|function|createUnit)\b/i.test(s)) {
-      throw Error("Expressão não permitida.");
+      throw Error("A expressão contém conteúdo não permitido.");
     }
-
     return s;
-  }
+  };
 
-  // ===================================
-  // FÓRMULAS QUÍMICAS
-  // ===================================
+  const number = (v, name) => {
+    const n = Number(v);
+    if (!Number.isFinite(n)) throw Error("Valor inválido: " + name);
+    return n;
+  };
+
+  const gcd = (a,b) => {
+    a = Math.abs(a);
+    b = Math.abs(b);
+    while (b) [a,b] = [b,a%b];
+    return a || 1;
+  };
+
+  // =========================================
+  // MOTOR DE QUÍMICA
+  // =========================================
 
   function parseFormula(formula) {
     const s = String(formula).replace(/\s/g,"");
-
     const tokens = s.match(/[A-Z][a-z]?|\d+|[()]/g);
 
     if (!tokens || tokens.join("") !== s) {
@@ -75,159 +60,115 @@ window.UC = (() => {
 
     let i = 0;
 
-    function group() {
+    function parseGroup() {
       const out = {};
 
       while (i < tokens.length && tokens[i] !== ")") {
-
         if (tokens[i] === "(") {
           i++;
+          const inner = parseGroup();
 
-          const inner = group();
-
-          if (tokens[i] !== ")") {
-            throw Error("Parênteses incompletos.");
-          }
-
+          if (tokens[i] !== ")") throw Error("Parênteses incompletos.");
           i++;
 
-          const multiplier =
-            /^\d+$/.test(tokens[i] || "")
-              ? Number(tokens[i++])
-              : 1;
+          const mult = /^\d+$/.test(tokens[i] || "") ?
+            Number(tokens[i++]) : 1;
 
-          if (multiplier <= 0) {
-            throw Error("Multiplicador inválido.");
-          }
+          if (mult <= 0) throw Error("Multiplicador inválido.");
 
           Object.keys(inner).forEach(el => {
-            out[el] = (out[el] || 0) +
-              inner[el] * multiplier;
+            out[el] = (out[el] || 0) + inner[el] * mult;
           });
-
         } else {
-
           const el = tokens[i++];
 
           if (!(el in masses)) {
-            throw Error("Elemento não suportado: " + el);
+            throw Error("Elemento químico não suportado: " + el);
           }
 
-          const quantity =
-            /^\d+$/.test(tokens[i] || "")
-              ? Number(tokens[i++])
-              : 1;
+          const qty = /^\d+$/.test(tokens[i] || "") ?
+            Number(tokens[i++]) : 1;
 
-          if (quantity <= 0) {
-            throw Error("Quantidade inválida.");
-          }
-
-          out[el] = (out[el] || 0) + quantity;
+          if (qty <= 0) throw Error("Quantidade inválida.");
+          out[el] = (out[el] || 0) + qty;
         }
       }
-
       return out;
     }
 
-    const result = group();
+    const result = parseGroup();
 
-    if (i !== tokens.length) {
-      throw Error("Parênteses inválidos.");
+    if (i !== tokens.length || !Object.keys(result).length) {
+      throw Error("Verifica a fórmula química.");
     }
-
     return result;
   }
 
   function molarMass(formula) {
     const composition = parseFormula(formula);
-
-    const details = Object.entries(composition).map(([el,n]) => ({
-      element:el,
-      quantity:n,
-      atomicMass:masses[el],
-      subtotal:masses[el]*n
+    const details = Object.entries(composition).map(([element, quantity]) => ({
+      element,
+      quantity,
+      atomicMass: masses[element],
+      subtotal: masses[element] * quantity
     }));
 
     return {
       formula,
       details,
-      total:details.reduce((sum,x) => sum+x.subtotal,0)
+      total: details.reduce((sum,x) => sum + x.subtotal, 0),
+      unit: "g/mol"
     };
   }
 
-  // ===================================
-  // BALANCEAMENTO QUÍMICO
-  // ===================================
-
   function balanceEquation(raw) {
-
     const sides = String(raw)
-      .replace(/→|=/g,"->")
+      .replace(/→|⟶|=/g,"->")
       .split("->");
 
     if (sides.length !== 2) {
-      throw Error("Formato: reagentes -> produtos.");
+      throw Error("Escreve a reação no formato reagentes -> produtos.");
     }
 
     const left = sides[0].split("+").map(x=>x.trim()).filter(Boolean);
     const right = sides[1].split("+").map(x=>x.trim()).filter(Boolean);
-
     const all = [...left,...right];
 
-    if (all.length < 2 || all.length > 6) {
-      throw Error("Usa entre 2 e 6 substâncias.");
+    if (left.length < 1 || right.length < 1 || all.length > 6) {
+      throw Error("A reação deve ter entre 2 e 6 substâncias.");
     }
 
     const formulas = all.map(parseFormula);
-
-    const elements = [...new Set(
-      formulas.flatMap(x=>Object.keys(x))
-    )];
-
+    const elements = [...new Set(formulas.flatMap(x=>Object.keys(x)))];
     const coefficients = Array(all.length).fill(1);
     let answer = null;
 
-    function valid() {
+    function balanced() {
       return elements.every(el => {
-
-        let l = 0;
-        let r = 0;
-
-        left.forEach((_,i) => {
-          l += (formulas[i][el] || 0) * coefficients[i];
-        });
-
+        let l = 0, r = 0;
+        left.forEach((_,i) => l += (formulas[i][el] || 0) * coefficients[i]);
         right.forEach((_,i) => {
           const j = left.length+i;
           r += (formulas[j][el] || 0) * coefficients[j];
         });
-
         return l === r;
       });
     }
 
     function search(pos) {
-
       if (answer) return;
 
       if (pos === coefficients.length) {
-
-        if (valid()) {
-          const divisor = coefficients.reduce(gcd);
-          const candidate = coefficients.map(x=>x/divisor);
-
-          if (candidate.every(x=>x>0)) {
-            answer = candidate;
-          }
+        if (balanced()) {
+          const d = coefficients.reduce(gcd);
+          answer = coefficients.map(x=>x/d);
         }
-
         return;
       }
 
-      for (let n=1;n<=12;n++) {
-        coefficients[pos]=n;
+      for (let n=1; n<=12; n++) {
+        coefficients[pos] = n;
         search(pos+1);
-
         if (answer) return;
       }
     }
@@ -235,317 +176,354 @@ window.UC = (() => {
     search(0);
 
     if (!answer) {
-      throw Error(
-        "Não foi encontrado um balanceamento com coeficientes até 12."
-      );
+      throw Error("Não encontrei coeficientes até 12. A reação pode exigir um método mais avançado.");
     }
 
-    function format(items,offset) {
-      return items.map((formula,i) => {
-        const coefficient = answer[offset+i];
+    const format = (items, offset) => items.map((f,i) => {
+      const c = answer[offset+i];
+      return (c === 1 ? "" : c) + f;
+    }).join(" + ");
 
-        return (coefficient===1 ? "" : coefficient) + formula;
-      }).join(" + ");
-    }
-
-    return format(left,0) + " → " +
-      format(right,left.length);
+    return {
+      balanced: format(left,0) + " → " + format(right,left.length),
+      coefficients: answer
+    };
   }
 
-  // ===================================
-  // MATEMÁTICA
-  // ===================================
+  function solveChemistry(input, operation) {
+    const s = String(input).trim();
 
-  function calculateMath(expression) {
-    if (!window.math) {
-      throw Error("Math.js não está disponível.");
+    if (operation === "balance" || /->|→|⟶/.test(s)) {
+      const result = balanceEquation(s);
+      return {
+        subject: "Química",
+        title: "Balanceamento de reação",
+        answer: result.balanced,
+        steps: [
+          "Identificámos os reagentes e os produtos.",
+          "Contámos os átomos de cada elemento nos dois lados.",
+          "Ajustámos os coeficientes sem alterar as fórmulas.",
+          "Verificámos a conservação dos átomos.",
+          "Equação balanceada: " + result.balanced
+        ]
+      };
     }
 
-    const s = cleanExpression(expression);
+    const match = s.match(/(?:massa\s+molar\s+(?:de\s+)?)?([A-Z][A-Za-z0-9()]*)/);
+    const formula = operation === "molar" ? s : (match ? match[1] : s);
+    const result = molarMass(formula);
 
-    const result = math.evaluate(s);
+    return {
+      subject: "Química",
+      title: "Massa molar",
+      answer: result.total.toFixed(3) + " g/mol",
+      steps: result.details.map(x =>
+        x.element + ": " + x.atomicMass + " × " +
+        x.quantity + " = " + x.subtotal.toFixed(3) + " g/mol"
+      ).concat("Massa molar total = " + result.total.toFixed(3) + " g/mol")
+    };
+  }
+
+  // =========================================
+  // MOTOR DE MATEMÁTICA
+  // =========================================
+
+  function calculateMath(expression) {
+    if (!window.math) throw Error("Math.js não está carregado.");
+    const s = clean(expression);
+    const result = window.math.evaluate(s);
 
     if (result === undefined || result === null ||
         typeof result === "function") {
-      throw Error("Não foi obtido um resultado.");
+      throw Error("Não foi possível obter um resultado.");
     }
-
     return result;
   }
 
   function solveEquation(equation) {
-
-    if (!window.nerdamer) {
-      throw Error("Motor algébrico indisponível.");
-    }
+    if (!window.nerdamer) throw Error("Nerdamer não está carregado.");
 
     const parts = String(equation).split("=");
+    if (parts.length !== 2) throw Error("A equação precisa de um sinal =.");
 
-    if (parts.length !== 2) {
-      throw Error("Usa uma equação com sinal de igual.");
+    return window.nerdamer.solve(
+      "(" + clean(parts[0]) + ")-(" + clean(parts[1]) + ")",
+      "x"
+    ).toString();
+  }
+
+  function derivative(expression, variable="x") {
+    if (!window.nerdamer) throw Error("Nerdamer não está carregado.");
+    return window.nerdamer("diff(" + clean(expression) + "," + variable + ")").toString();
+  }
+
+  function integral(expression, variable="x") {
+    if (!window.nerdamer) throw Error("Nerdamer não está carregado.");
+    return window.nerdamer("integrate(" + clean(expression) + "," + variable + ")").toString();
+  }
+
+  function limit(expression, point, variable="x") {
+    if (!window.nerdamer) throw Error("Nerdamer não está carregado.");
+    return window.nerdamer(
+      "limit(" + clean(expression) + "," + variable + "," + clean(point) + ")"
+    ).toString();
+  }
+
+  function solveMath(input) {
+    const s = clean(input);
+
+    if (s.includes("=")) {
+      const answer = solveEquation(s);
+      return {
+        subject: "Matemática",
+        title: "Resolução de equação",
+        answer: "x = " + answer,
+        steps: [
+          "Equação original: " + s,
+          "Passámos todos os termos para um dos lados.",
+          "Aplicámos o solucionador algébrico.",
+          "Solução: x = " + answer
+        ]
+      };
     }
 
-    return nerdamer(
-      "solve((" + cleanExpression(parts[0]) +
-      ")-(" + cleanExpression(parts[1]) + "),x)"
-    ).toString();
+    const answer = calculateMath(s);
+    const formatted = window.math.format(answer,{precision:14});
+
+    return {
+      subject: "Matemática",
+      title: "Cálculo matemático",
+      answer: formatted,
+      steps: [
+        "Expressão: " + s,
+        "Aplicámos a prioridade das operações.",
+        "Calculámos a expressão.",
+        "Resultado: " + formatted
+      ]
+    };
   }
 
-  function derivative(expression) {
-    return nerdamer(
-      "diff(" + cleanExpression(expression) + ",x)"
-    ).toString();
-  }
+  // =========================================
+  // MOTOR DE FÍSICA
+  // =========================================
 
-  function integral(expression) {
-    return nerdamer(
-      "integrate(" + cleanExpression(expression) + ",x)"
-    ).toString();
-  }
-
-  function limit(expression,point) {
-    return nerdamer(
-      "limit(" + cleanExpression(expression) +
-      ",x," + cleanExpression(point) + ")"
-    ).toString();
-  }
-
-  // ===================================
-  // FÍSICA
-  // ===================================
-
-  function physics(type,v) {
-
-    const n = key => validateNumber(v[key],key);
+  function physics(type, v) {
+    const n = key => number(v[key],key);
+    let value, unit, formula, steps;
 
     switch(type) {
-
       case "force": {
         const m=n("mass"), a=n("acceleration");
-        const result=m*a;
-
-        return {
-          value:result,unit:"N",
-          formula:"F = m × a",
-          steps:[
-            `F = ${m} × ${a}`,
-            `F = ${result} N`
-          ]
-        };
+        value=m*a; unit="N"; formula="F = m × a";
+        steps=[`F = ${m} × ${a}`,`F = ${value} N`];
+        break;
       }
-
       case "speed": {
-        const d=n("distance"),t=n("time");
-
+        const d=n("distance"), t=n("time");
         if(t===0) throw Error("O tempo não pode ser zero.");
-
-        const result=d/t;
-
-        return {
-          value:result,unit:"m/s",
-          formula:"v = d / t",
-          steps:[
-            `v = ${d} / ${t}`,
-            `v = ${result} m/s`
-          ]
-        };
+        value=d/t; unit="m/s"; formula="v = d / t";
+        steps=[`v = ${d} / ${t}`,`v = ${value} m/s`];
+        break;
       }
-
+      case "acceleration": {
+        const vf=n("finalVelocity"), vi=n("initialVelocity"), t=n("time");
+        if(t===0) throw Error("O tempo não pode ser zero.");
+        value=(vf-vi)/t; unit="m/s²"; formula="a = (vf - vi) / t";
+        steps=[`a = (${vf} - ${vi}) / ${t}`,`a = ${value} m/s²`];
+        break;
+      }
       case "weight": {
-        const m=n("mass");
-        const g=v.gravity===undefined?9.81:n("gravity");
-        const result=m*g;
-
-        return {
-          value:result,unit:"N",
-          formula:"P = m × g",
-          steps:[
-            `P = ${m} × ${g}`,
-            `P = ${result} N`
-          ]
-        };
+        const m=n("mass"), g=v.gravity===undefined?9.81:n("gravity");
+        value=m*g; unit="N"; formula="P = m × g";
+        steps=[`P = ${m} × ${g}`,`P = ${value} N`];
+        break;
       }
-
       case "kinetic": {
-        const m=n("mass"),speed=n("velocity");
-        const result=.5*m*speed**2;
-
-        return {
-          value:result,unit:"J",
-          formula:"Ec = ½ × m × v²",
-          steps:[
-            `Ec = ½ × ${m} × ${speed}²`,
-            `Ec = ${result} J`
-          ]
-        };
+        const m=n("mass"), speed=n("velocity");
+        value=.5*m*speed**2; unit="J"; formula="Ec = ½ × m × v²";
+        steps=[`Ec = ½ × ${m} × ${speed}²`,`Ec = ${value} J`];
+        break;
       }
-
+      case "potential": {
+        const m=n("mass"), h=n("height"), g=v.gravity===undefined?9.81:n("gravity");
+        value=m*g*h; unit="J"; formula="Ep = m × g × h";
+        steps=[`Ep = ${m} × ${g} × ${h}`,`Ep = ${value} J`];
+        break;
+      }
+      case "work": {
+        const f=n("force"), d=n("distance");
+        const angle=v.angle===undefined?0:n("angle");
+        value=f*d*Math.cos(angle*Math.PI/180); unit="J";
+        formula="W = F × d × cos(θ)";
+        steps=[`W = ${f} × ${d} × cos(${angle}°)`,`W = ${value} J`];
+        break;
+      }
+      case "power": {
+        const w=n("work"), t=n("time");
+        if(t===0) throw Error("O tempo não pode ser zero.");
+        value=w/t; unit="W"; formula="P = W / t";
+        steps=[`P = ${w} / ${t}`,`P = ${value} W`];
+        break;
+      }
       case "ohm": {
-        const u=n("voltage"),r=n("resistance");
-
-        if(r===0) throw Error("Resistência não pode ser zero.");
-
-        const result=u/r;
-
-        return {
-          value:result,unit:"A",
-          formula:"I = U / R",
-          steps:[
-            `I = ${u} / ${r}`,
-            `I = ${result} A`
-          ]
-        };
+        const u=n("voltage"), r=n("resistance");
+        if(r===0) throw Error("A resistência não pode ser zero.");
+        value=u/r; unit="A"; formula="I = U / R";
+        steps=[`I = ${u} / ${r}`,`I = ${value} A`];
+        break;
       }
-
+      case "density": {
+        const m=n("mass"), volume=n("volume");
+        if(volume===0) throw Error("O volume não pode ser zero.");
+        value=m/volume; unit="kg/m³"; formula="ρ = m / V";
+        steps=[`ρ = ${m} / ${volume}`,`ρ = ${value} kg/m³`];
+        break;
+      }
+      case "pressure": {
+        const f=n("force"), area=n("area");
+        if(area===0) throw Error("A área não pode ser zero.");
+        value=f/area; unit="Pa"; formula="p = F / A";
+        steps=[`p = ${f} / ${area}`,`p = ${value} Pa`];
+        break;
+      }
+      case "momentum": {
+        const m=n("mass"), speed=n("velocity");
+        value=m*speed; unit="kg·m/s"; formula="p = m × v";
+        steps=[`p = ${m} × ${speed}`,`p = ${value} kg·m/s`];
+        break;
+      }
+      case "heat": {
+        const m=n("mass"), c=n("specificHeat"), delta=n("temperatureChange");
+        value=m*c*delta; unit="J"; formula="Q = m × c × ΔT";
+        steps=[`Q = ${m} × ${c} × ${delta}`,`Q = ${value} J`];
+        break;
+      }
+      case "frequency": {
+        const t=n("period");
+        if(t===0) throw Error("O período não pode ser zero.");
+        value=1/t; unit="Hz"; formula="f = 1 / T";
+        steps=[`f = 1 / ${t}`,`f = ${value} Hz`];
+        break;
+      }
       default:
-        throw Error("Operação física desconhecida.");
+        throw Error("Tipo de cálculo físico não suportado.");
     }
+
+    return {value,unit,formula,steps};
   }
 
-  // ===================================
-  // SOLUCIONADOR AUTOMÁTICO
-  // ===================================
+  function solvePhysicsText(input) {
+    const s = String(input).toLowerCase();
+    const nums = (String(input).match(/-?\d+(?:[.,]\d+)?/g) || [])
+      .map(x=>Number(x.replace(",",".")));
 
-  function solveText(text) {
+    if (nums.length < 2) {
+      throw Error("Não encontrei valores numéricos suficientes no exercício de Física.");
+    }
 
-    const s=String(text).trim();
+    let type, values, title;
+
+    if (/força|newton/.test(s)) {
+      type="force"; title="Força";
+      values={mass:nums[0],acceleration:nums[1]};
+    } else if (/velocidade|distância|distancia/.test(s)) {
+      type="speed"; title="Velocidade média";
+      values={distance:nums[0],time:nums[1]};
+    } else if (/acelera/.test(s)) {
+      if(nums.length<3) throw Error("Para calcular aceleração preciso da velocidade inicial, final e tempo.");
+      type="acceleration"; title="Aceleração";
+      values={initialVelocity:nums[0],finalVelocity:nums[1],time:nums[2]};
+    } else if (/peso|gravidade/.test(s)) {
+      type="weight"; title="Peso";
+      values={mass:nums[0],gravity:nums[1] || 9.81};
+    } else if (/energia cinética|energia cinetica/.test(s)) {
+      type="kinetic"; title="Energia cinética";
+      values={mass:nums[0],velocity:nums[1]};
+    } else if (/energia potencial/.test(s)) {
+      if(nums.length<3) throw Error("Preciso da massa, gravidade e altura.");
+      type="potential"; title="Energia potencial";
+      values={mass:nums[0],gravity:nums[1],height:nums[2]};
+    } else if (/lei de ohm|resistência|resistencia|tensão|corrente elétrica/.test(s)) {
+      type="ohm"; title="Lei de Ohm";
+      values={voltage:nums[0],resistance:nums[1]};
+    } else if (/densidade/.test(s)) {
+      type="density"; title="Densidade";
+      values={mass:nums[0],volume:nums[1]};
+    } else if (/pressão|pressao/.test(s)) {
+      type="pressure"; title="Pressão";
+      values={force:nums[0],area:nums[1]};
+    } else if (/trabalho/.test(s)) {
+      type="work"; title="Trabalho";
+      values={force:nums[0],distance:nums[1],angle:nums[2] || 0};
+    } else if (/potência|potencia/.test(s)) {
+      type="power"; title="Potência";
+      values={work:nums[0],time:nums[1]};
+    } else {
+      throw Error("Reconheci Física, mas não identifiquei a fórmula. Escolhe o cálculo no módulo Física.");
+    }
+
+    const r=physics(type,values);
+    return {
+      subject:"Física",
+      title,
+      answer:r.value+" "+r.unit,
+      steps:[r.formula,...r.steps]
+    };
+  }
+
+  // =========================================
+  // ENCAMINHADOR INTELIGENTE
+  // =========================================
+
+  function detectSubject(input) {
+    const s=String(input).trim();
     const lower=s.toLowerCase();
 
-    if (!s) throw Error("Introduz um exercício.");
-
-    // Química: balanceamento
-    if (s.includes("->") || s.includes("→")) {
-
-      const result=balanceEquation(s);
-
-      return {
-        subject:"Química",
-        title:"Balanceamento químico",
-        answer:result,
-        steps:[
-          "Identificamos os reagentes e produtos.",
-          "Contamos os átomos de cada elemento.",
-          "Ajustamos os coeficientes.",
-          "Resultado: "+result
-        ]
-      };
+    if (/->|→|⟶|balance(ar|amento)|massa molar|mol(es)?|concentração|concentracao/.test(lower)) {
+      return "chemistry";
     }
 
-    // Química: massa molar
-    const mm=s.match(
-      /massa molar\s+(?:de\s+)?([A-Z][A-Za-z0-9()]*)/i
-    );
-
-    if (mm) {
-
-      const r=molarMass(mm[1]);
-
-      return {
-        subject:"Química",
-        title:"Massa molar",
-        answer:r.total.toFixed(3)+" g/mol",
-        steps:r.details.map(x =>
-          `${x.element}: ${x.atomicMass} × ${x.quantity} = ${x.subtotal.toFixed(3)}`
-        ).concat(
-          "Massa molar total = "+r.total.toFixed(3)+" g/mol"
-        )
-      };
+    if (/força|newton|velocidade|acelera|peso|gravidade|energia cinética|energia cinetica|energia potencial|lei de ohm|resistência|resistencia|tensão|corrente elétrica|densidade|pressão|pressao|trabalho|potência|potencia/.test(lower)) {
+      return "physics";
     }
 
-    // Matemática: equações
-    if (s.includes("=") && /[xX]/.test(s)) {
-
-      const result=solveEquation(s);
-
-      return {
-        subject:"Matemática",
-        title:"Resolução de equação",
-        answer:"x = "+result,
-        steps:[
-          "Equação inicial: "+s,
-          "Organizamos a equação.",
-          "Aplicamos o motor algébrico.",
-          "Resultado: x = "+result
-        ]
-      };
+    // Fórmulas químicas isoladas, como H2O, NaCl ou Ca(OH)2.
+    if (/^[A-Z][A-Za-z0-9()]*$/.test(s)) {
+      try {
+        parseFormula(s);
+        return "chemistry";
+      } catch (_) {}
     }
 
-    // Física: força
-    if (/força/i.test(lower)) {
+    return "math";
+  }
 
-      const nums=s.match(/-?\d+(?:[.,]\d+)?/g);
+  function solveExercise(input, requestedSubject="auto") {
+    const s=clean(input);
+    const subject=requestedSubject==="auto" ? detectSubject(s) : requestedSubject;
 
-      if(nums && nums.length>=2) {
+    if(subject==="math") return solveMath(s);
+    if(subject==="physics") return solvePhysicsText(s);
+    if(subject==="chemistry") return solveChemistry(s);
 
-        const r=physics("force",{
-          mass:Number(nums[0].replace(",",".")),
-          acceleration:Number(nums[1].replace(",","."))
-        });
-
-        return {
-          subject:"Física",
-          title:"Segunda lei de Newton",
-          answer:r.value+" N",
-          steps:[r.formula,...r.steps]
-        };
-      }
-    }
-
-    // Física: velocidade
-    if (/velocidade/i.test(lower)) {
-
-      const nums=s.match(/-?\d+(?:[.,]\d+)?/g);
-
-      if(nums && nums.length>=2) {
-
-        const r=physics("speed",{
-          distance:Number(nums[0].replace(",",".")),
-          time:Number(nums[1].replace(",","."))
-        });
-
-        return {
-          subject:"Física",
-          title:"Velocidade média",
-          answer:r.value+" m/s",
-          steps:[r.formula,...r.steps]
-        };
-      }
-    }
-
-    // Cálculo numérico
-    if (/^[0-9+\-*/^().,%\s]+$/.test(s)) {
-
-      const result=calculateMath(s.replace(/,/g,"."));
-
-      return {
-        subject:"Matemática",
-        title:"Cálculo numérico",
-        answer:String(result),
-        steps:[
-          "Expressão: "+s,
-          "Aplicamos a prioridade das operações.",
-          "Resultado: "+result
-        ]
-      };
-    }
-
-    throw Error(
-      "Não consegui identificar automaticamente este exercício. Confirma o enunciado ou utiliza o módulo correspondente."
-    );
+    throw Error("Escolhe Matemática, Física ou Química.");
   }
 
   return {
+    masses,
     parseFormula,
     molarMass,
     balanceEquation,
+    solveChemistry,
+    calculateMath,
     solveEquation,
     derivative,
     integral,
     limit,
-    calculateMath,
     physics,
-    solveText,
-    masses
+    solvePhysicsText,
+    solveMath,
+    detectSubject,
+    solveExercise
   };
-
 })();
