@@ -1,11 +1,12 @@
 
-const CACHE_NAME = "universal-calculator-v1";
+const CACHE_NAME = "universal-calculator-v2";
 
 const FILES = [
   "./",
   "./index.html",
   "./style.css",
   "./app.js",
+  "./engines.js",
   "./manifest.webmanifest",
   "./icon.svg"
 ];
@@ -36,15 +37,11 @@ self.addEventListener("fetch", event => {
   if (
     event.request.method !== "GET" ||
     new URL(event.request.url).origin !== location.origin
-  ) {
-    return;
-  }
+  ) return;
 
   event.respondWith(
-    caches.match(event.request).then(cached => {
-      if (cached) return cached;
-
-      return fetch(event.request).then(response => {
+    fetch(event.request)
+      .then(response => {
         if (response.ok) {
           const copy = response.clone();
 
@@ -54,7 +51,7 @@ self.addEventListener("fetch", event => {
         }
 
         return response;
-      }).catch(() => caches.match("./index.html"));
-    })
+      })
+      .catch(() => caches.match(event.request))
   );
 });
